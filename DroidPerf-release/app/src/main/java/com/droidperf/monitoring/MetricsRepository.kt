@@ -27,6 +27,9 @@ import com.droidperf.system.shell.RootShell
 import com.droidperf.system.shell.Shell
 import com.droidperf.system.shell.ShizukuShell
 import com.droidperf.system.shell.StandardShell
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +73,7 @@ class MetricsRepository(private val context: Context) {
         SysFs.privilegedRead = { path -> privilegedCat(path) }
         SysFs.privilegedList = { path -> privilegedLs(path) }
         SysFs.privilegedExists = { path -> privilegedExists(path) }
+        SysFs.privilegedReadMany = { paths -> privilegedCatMany(paths) }
     }
 
     private fun getPreferredMode(): AccessMode {
@@ -99,6 +103,22 @@ class MetricsRepository(private val context: Context) {
         val shell = privilegedSysShell() ?: return null
         val cmd = SafeCommands.catNode(path) ?: return null
         return shell.exec(cmd)?.takeIf { it.ok }?.stdout?.joinToString("\n")
+    }
+
+    private fun privilegedCatMany(paths: List<String>): Map<String, String>? {
+        val shell = privilegedSysShell() ?: return null
+        val cmd = SafeCommands.grepNodes(paths) ?: return null
+        // grep exits non-zero when some nodes are missing; the readable ones are still printed.
+        val res = shell.exec(cmd) ?: return null
+        val out = HashMap<String, String>()
+        for (line in res.stdout) {
+            val i = line.indexOf(':')
+            if (i <= 0) continue
+            val key = line.substring(0, i)
+            if (key !in paths) continue
+            out.putIfAbsent(key, line.substring(i + 1))
+        }
+        return out
     }
 
     private fun privilegedLs(path: String): List<String>? {
@@ -183,10 +203,32 @@ class MetricsRepository(private val context: Context) {
      * Collect one snapshot across every metric. Called on a schedule by the service.
      * Each metric is sampled in isolation so a single failure stays local.
      */
+    private val sampleLock = Mutex()
+
+    /**
+     * Callers may be on the main thread (the overlay service runs on Main), while sampling does
+     * blocking sysfs/shell/dumpsys work. It therefore always runs on the IO dispatcher, and an
+     * overlapping call is dropped instead of queued so slow shells can never pile up.
+     */
     suspend fun sample(
         includeNetwork: Boolean,
         includeLatency: Boolean,
         measureSelfFps: Boolean = false,
+    ) {
+        if (!sampleLock.tryLock()) return
+        try {
+            withContext(Dispatchers.IO) {
+                sampleBlocking(includeNetwork, includeLatency, measureSelfFps)
+            }
+        } finally {
+            sampleLock.unlock()
+        }
+    }
+
+    private suspend fun sampleBlocking(
+        includeNetwork: Boolean,
+        includeLatency: Boolean,
+        measureSelfFps: Boolean,
     ) {
         val level = activeAccessLevel()
 

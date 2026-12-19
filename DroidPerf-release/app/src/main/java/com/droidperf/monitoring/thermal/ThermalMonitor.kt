@@ -31,21 +31,42 @@ class ThermalMonitor(private val context: Context) {
     private data class ZoneEntry(val name: String, val type: String)
     private data class Zone(val type: String, val tempC: Double)
 
-    /** Cache zone name to type mapping once, as sysfs thermal zone types do not change. */
-    private val cachedZones: List<ZoneEntry> by lazy {
+    private val relevantKeywords = listOf(
+        "cpu", "soc_thermal", "ap", "big", "little", "cluster",
+        "gpu", "kgsl", "gpuss", "mali",
+        "batt", "battery",
+        "skin", "board", "pa", "quiet", "device",
+    )
+
+    private var zoneCache: List<ZoneEntry> = emptyList()
+    private var zoneCacheAt = 0L
+
+    /**
+     * Zone name -> type is static, so it is resolved once. Only zones whose label can match a
+     * metric are kept: modern SoCs expose 100+ zones and reading all of them every second (each
+     * one a root shell call) was the main cost of sampling. An empty result is retried every 30 s.
+     */
+    private fun zones(): List<ZoneEntry> {
+        val now = System.currentTimeMillis()
+        if (zoneCache.isNotEmpty() || now - zoneCacheAt < 30_000L) return zoneCache
+        zoneCacheAt = now
         val base = "/sys/class/thermal"
-        SysFs.listDir(base)
-            .filter { it.startsWith("thermal_zone") }
-            .mapNotNull { name ->
-                val type = SysFs.readText("$base/$name/type") ?: return@mapNotNull null
-                ZoneEntry(name, type.lowercase())
-            }
+        val names = SysFs.listDir(base).filter { it.startsWith("thermal_zone") }
+        val types = SysFs.readManyText(names.map { "$base/$it/type" })
+        zoneCache = names.mapNotNull { name ->
+            val type = types["$base/$name/type"]?.lowercase() ?: return@mapNotNull null
+            if (relevantKeywords.none { type.contains(it) }) null else ZoneEntry(name, type)
+        }
+        return zoneCache
     }
 
     private fun readTemperatures(): List<Zone> {
         val base = "/sys/class/thermal"
-        return cachedZones.mapNotNull { entry ->
-            val raw = SysFs.readLong("$base/${entry.name}/temp") ?: return@mapNotNull null
+        val entries = zones()
+        if (entries.isEmpty()) return emptyList()
+        val raws = SysFs.readManyLong(entries.map { "$base/${it.name}/temp" })
+        return entries.mapNotNull { entry ->
+            val raw = raws["$base/${entry.name}/temp"] ?: return@mapNotNull null
             val c = if (raw > 1000) raw / 1000.0 else raw.toDouble()
             if (c in -30.0..150.0) Zone(entry.type, c) else null
         }

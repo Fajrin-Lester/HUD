@@ -24,6 +24,35 @@ class GpuMonitor {
 
     val vendor: GpuVendor by lazy { detectVendor() }
 
+    private var devfreqCache: List<String> = emptyList()
+    private var devfreqCacheAt = 0L
+
+    /** devfreq entries rarely change; avoid a directory listing (a root shell call) per sample. */
+    private fun devfreqDirs(): List<String> {
+        val now = System.currentTimeMillis()
+        if (devfreqCache.isNotEmpty() || now - devfreqCacheAt < 30_000L) return devfreqCache
+        devfreqCacheAt = now
+        devfreqCache = SysFs.listDir("/sys/class/devfreq")
+        return devfreqCache
+    }
+
+    private var gpuZoneCache: List<String> = emptyList()
+    private var gpuZoneCacheAt = 0L
+
+    private fun gpuThermalZones(): List<String> {
+        val now = System.currentTimeMillis()
+        if (gpuZoneCache.isNotEmpty() || now - gpuZoneCacheAt < 30_000L) return gpuZoneCache
+        gpuZoneCacheAt = now
+        val base = "/sys/class/thermal"
+        val names = SysFs.listDir(base).filter { it.startsWith("thermal_zone") }
+        val types = SysFs.readManyText(names.map { "$base/$it/type" })
+        gpuZoneCache = names.filter { n ->
+            val t = types["$base/$n/type"]?.lowercase() ?: return@filter false
+            t.contains("gpu") || t.contains("kgsl") || t.contains("mali")
+        }
+        return gpuZoneCache
+    }
+
     private fun detectVendor(): GpuVendor {
         val soc = SysFs.readText("/sys/devices/soc0/machine")
             ?: SysFs.readText("/sys/devices/soc0/soc_id")
@@ -50,7 +79,7 @@ class GpuMonitor {
         }
 
         // Generic devfreq load nodes: values are usually 0..1000 or 0..100.
-        for (dir in SysFs.listDir("/sys/class/devfreq")) {
+        for (dir in devfreqDirs()) {
             val load = SysFs.readLong("/sys/class/devfreq/$dir/load")
                 ?: SysFs.readLong("/sys/class/devfreq/$dir/gpu_load")
                 ?: continue
@@ -75,7 +104,7 @@ class GpuMonitor {
             return Metric.Available((hz / 1_000_000L).toInt())
         }
         // devfreq cur_freq is in Hz too.
-        for (dir in SysFs.listDir("/sys/class/devfreq")) {
+        for (dir in devfreqDirs()) {
             val hz = SysFs.readLong("/sys/class/devfreq/$dir/cur_freq") ?: continue
             if (hz > 0) return Metric.Available((hz / 1_000_000L).toInt())
         }
@@ -99,15 +128,16 @@ class GpuMonitor {
     /** GPU temperature via thermal zones whose label mentions the GPU. */
     fun sampleTemperatureC(): Metric<Double> {
         val base = "/sys/class/thermal"
-        val zones = SysFs.listDir(base).filter { it.startsWith("thermal_zone") }
+        val zones = gpuThermalZones()
         var best = Double.NEGATIVE_INFINITY
         var found = false
-        for (z in zones) {
-            val type = SysFs.readText("$base/$z/type")?.lowercase() ?: continue
-            if (!(type.contains("gpu") || type.contains("kgsl") || type.contains("mali"))) continue
-            val raw = SysFs.readLong("$base/$z/temp") ?: continue
-            val c = if (raw > 1000) raw / 1000.0 else raw.toDouble()
-            if (c in -30.0..150.0 && c > best) { best = c; found = true }
+        if (zones.isNotEmpty()) {
+            val raws = SysFs.readManyLong(zones.map { "$base/$it/temp" })
+            for (z in zones) {
+                val raw = raws["$base/$z/temp"] ?: continue
+                val c = if (raw > 1000) raw / 1000.0 else raw.toDouble()
+                if (c in -30.0..150.0 && c > best) { best = c; found = true }
+            }
         }
         return if (found) Metric.Available(best)
         else Metric.Unavailable("no thermal zone could be confidently matched to the GPU")

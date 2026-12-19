@@ -123,39 +123,49 @@ class FpsHistoryView @JvmOverloads constructor(
             return
         }
 
-        val values = samples.toList()
+        // Reused Path objects and a cached gradient keep onDraw allocation-free (it runs every tick).
+        val n = samples.size
         val step = plot.width() / (capacity - 1).coerceAtLeast(1)
-        val startX = plot.right - step * (values.size - 1)
-        val pts = values.mapIndexed { i, v ->
-            val x = startX + step * i
-            val y = plot.bottom - (v / maxFps).coerceIn(0f, 1f) * plot.height()
-            x to y
-        }
+        val startX = plot.right - step * (n - 1)
+        val h = plot.height()
+        val bottom = plot.bottom
 
-        // Smooth the line with quadratic midpoints.
-        val line = Path()
-        line.moveTo(pts[0].first, pts[0].second)
-        for (i in 1 until pts.size) {
-            val (px, py) = pts[i - 1]
-            val (cx, cy) = pts[i]
-            val mx = (px + cx) / 2f
-            val my = (py + cy) / 2f
-            if (i == 1) line.lineTo(mx, my) else line.quadTo(px, py, mx, my)
+        fun px(i: Int) = startX + step * i
+        fun py(i: Int) = bottom - (samples[i] / maxFps).coerceIn(0f, 1f) * h
+
+        linePath.rewind()
+        linePath.moveTo(px(0), py(0))
+        for (i in 1 until n) {
+            val prevX = px(i - 1); val prevY = py(i - 1)
+            val mx = (prevX + px(i)) / 2f
+            val my = (prevY + py(i)) / 2f
+            if (i == 1) linePath.lineTo(mx, my) else linePath.quadTo(prevX, prevY, mx, my)
         }
-        line.lineTo(pts.last().first, pts.last().second)
+        linePath.lineTo(px(n - 1), py(n - 1))
 
         if (!sparkline) {
-            val fill = Path(line)
-            fill.lineTo(pts.last().first, plot.bottom)
-            fill.lineTo(pts.first().first, plot.bottom)
-            fill.close()
-            fillPaint.shader = LinearGradient(
-                0f, plot.top, 0f, plot.bottom,
-                0x771DF58C, 0x0A1DF58C, Shader.TileMode.CLAMP,
-            )
-            canvas.drawPath(fill, fillPaint)
+            fillPath.set(linePath)
+            fillPath.lineTo(px(n - 1), bottom)
+            fillPath.lineTo(px(0), bottom)
+            fillPath.close()
+            if (fillShader == null || fillShaderTop != plot.top || fillShaderBottom != bottom) {
+                fillShader = LinearGradient(
+                    0f, plot.top, 0f, bottom,
+                    0x771DF58C, 0x0A1DF58C, Shader.TileMode.CLAMP,
+                )
+                fillShaderTop = plot.top
+                fillShaderBottom = bottom
+                fillPaint.shader = fillShader
+            }
+            canvas.drawPath(fillPath, fillPaint)
         }
-        canvas.drawPath(line, glowPaint)
-        canvas.drawPath(line, linePaint)
+        canvas.drawPath(linePath, glowPaint)
+        canvas.drawPath(linePath, linePaint)
     }
+
+    private val linePath = Path()
+    private val fillPath = Path()
+    private var fillShader: LinearGradient? = null
+    private var fillShaderTop = 0f
+    private var fillShaderBottom = 0f
 }

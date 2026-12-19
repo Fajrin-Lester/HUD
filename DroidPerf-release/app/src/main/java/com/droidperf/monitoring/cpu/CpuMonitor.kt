@@ -64,31 +64,47 @@ class CpuMonitor {
      * /sys/devices/system/cpu/cpuN/cpufreq/scaling_cur_freq in kHz.
      */
     fun sampleFrequenciesMhz(): Metric<List<Int>> {
-        val coreCount = SysFs.listDir("/sys/devices/system/cpu")
-            .count { it.matches(CPU_DIR_REGEX) }
+        val coreCount = coreCount()
         if (coreCount == 0) return Metric.Unavailable("no CPU directories found")
 
-        val freqs = (0 until coreCount).mapNotNull { n ->
-            val base = "/sys/devices/system/cpu/cpu$n/cpufreq"
-            val khz = SysFs.readLong("$base/scaling_cur_freq")
-                ?: SysFs.readLong("$base/cpuinfo_cur_freq")
-                ?: return@mapNotNull null
-            (khz / 1000L).toInt()
+        val paths = (0 until coreCount).map { "/sys/devices/system/cpu/cpu$it/cpufreq/scaling_cur_freq" }
+        val values = SysFs.readManyLong(paths)
+        val freqs = ArrayList<Int>(coreCount)
+        for (n in 0 until coreCount) {
+            val khz = values[paths[n]]
+                ?: SysFs.readLong("/sys/devices/system/cpu/cpu$n/cpufreq/cpuinfo_cur_freq")
+                ?: continue
+            freqs.add((khz / 1000L).toInt())
         }
         return if (freqs.isEmpty())
             Metric.Unavailable("cpufreq scaling nodes not readable at this access level")
         else Metric.Available(freqs)
     }
 
+    private var governorCache: String? = null
+    private var governorAt = 0L
+
+    /** The governor almost never changes; re-read it every 10 s instead of every sample. */
     fun sampleGovernor(): Metric<String> {
+        val now = System.currentTimeMillis()
+        governorCache?.let { if (now - governorAt < 10_000L) return Metric.Available(it) }
         val path = "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"
-        return SysFs.readText(path)?.let { Metric.Available(it) }
-            ?: Metric.Unavailable("governor node not readable")
+        val g = SysFs.readText(path)
+        if (g != null) {
+            governorCache = g
+            governorAt = now
+        }
+        return g?.let { Metric.Available(it) } ?: Metric.Unavailable("governor node not readable")
     }
 
     /** Number of online cores, detected, never assumed. */
-    fun coreCount(): Int =
-        SysFs.listDir("/sys/devices/system/cpu").count { it.matches(CPU_DIR_REGEX) }
+    fun coreCount(): Int {
+        if (coreCountCache > 0) return coreCountCache
+        coreCountCache = SysFs.listDir("/sys/devices/system/cpu").count { it.matches(CPU_DIR_REGEX) }
+        return coreCountCache
+    }
+
+    private var coreCountCache = 0
 
     private companion object {
         val CPU_DIR_REGEX = Regex("cpu\\d+")

@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     private var isUpdatingControls = false
     private var cleaning = false
     private var graphRangeSeconds = 60
+    private var lastSlowRefreshMs = 0L
 
     private val uiPrefs by lazy { getSharedPreferences("ui_prefs", MODE_PRIVATE) }
 
@@ -440,23 +441,27 @@ class MainActivity : AppCompatActivity() {
         // ---- Device overview ----
         val batteryLevel = snap.batteryLevelPercent.valueOrNull()
         binding.ringBattery.setRing((batteryLevel ?: 0).toFloat(), batteryLevel?.let { "$it%" } ?: "—")
-        binding.textNetworkOverview.text = networkLabel()
         binding.textTempOverview.text = temp?.let { "%.0f°C".format(it) } ?: "—"
         binding.textPowerUsage.text = powerUsageLabel(snap)
 
-        // ---- Storage ----
-        runCatching {
-            val stat = StatFs(Environment.getDataDirectory().absolutePath)
-            val total = stat.totalBytes
-            val used = (total - stat.availableBytes).coerceAtLeast(0L)
-            val pct = if (total > 0L) (used.toDouble() / total.toDouble() * 100.0).toFloat() else 0f
-            binding.ringStorage.setRing(pct, "${pct.roundToInt()}%")
-            binding.textStorageUsed.text = formatStorage(used)
-            binding.textStorageTotal.text = "/ ${formatStorage(total)}"
-        }.onFailure {
-            binding.ringStorage.setRing(0f, "—")
-            binding.textStorageUsed.text = "Tidak tersedia"
-            binding.textStorageTotal.text = ""
+        // ---- Storage (changes slowly: refresh every 10 s) ----
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        if (nowMs - lastSlowRefreshMs >= 10_000L) {
+            lastSlowRefreshMs = nowMs
+            runCatching {
+                val stat = StatFs(Environment.getDataDirectory().absolutePath)
+                val total = stat.totalBytes
+                val used = (total - stat.availableBytes).coerceAtLeast(0L)
+                val pct = if (total > 0L) (used.toDouble() / total.toDouble() * 100.0).toFloat() else 0f
+                binding.ringStorage.setRing(pct, "${pct.roundToInt()}%")
+                binding.textStorageUsed.text = formatStorage(used)
+                binding.textStorageTotal.text = "/ ${formatStorage(total)}"
+            }.onFailure {
+                binding.ringStorage.setRing(0f, "—")
+                binding.textStorageUsed.text = "Tidak tersedia"
+                binding.textStorageTotal.text = ""
+            }
+            binding.textNetworkOverview.text = networkLabel()
         }
 
         // ---- Live telemetry ----

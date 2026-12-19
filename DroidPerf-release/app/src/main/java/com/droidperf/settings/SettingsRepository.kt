@@ -111,7 +111,20 @@ class SettingsRepository(context: Context) {
         prefs.edit().putBoolean("is_setup_wizard_completed", completed).apply()
     }
 
+    @Volatile private var preferredCache: AccessMode? = null
+    @Volatile private var preferredCacheAt = 0L
+
+    /** Called from every sample and UI tick, so the auto-detected result is cached for 5 s. */
     fun getPreferredAccessMode(): AccessMode {
+        val now = System.currentTimeMillis()
+        preferredCache?.let { if (now - preferredCacheAt < 5_000L) return it }
+        val mode = computePreferredAccessMode()
+        preferredCache = mode
+        preferredCacheAt = now
+        return mode
+    }
+
+    private fun computePreferredAccessMode(): AccessMode {
         val explicit = prefs.getBoolean("user_explicitly_chose_mode", false)
         val name = prefs.getString("preferred_access_mode", null)
         if (name != null && explicit) {
@@ -132,6 +145,7 @@ class SettingsRepository(context: Context) {
             .putString("preferred_access_mode", mode.name)
             .putBoolean("user_explicitly_chose_mode", true)
             .apply()
+        preferredCache = null
     }
 
     fun setPreset(preset: OverlayPreset) {

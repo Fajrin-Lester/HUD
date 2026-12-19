@@ -324,7 +324,7 @@ class OverlayService : Service() {
         configJob = null
         scope.cancel()
         // SurfaceFlinger timestats collection is device-global; always turn it off.
-        try { ServiceLocator.metrics.shutdown() } catch (_: Throwable) {}
+        Thread { try { ServiceLocator.metrics.shutdown() } catch (_: Throwable) {} }.start()
         overlayView?.let {
             try {
                 windowManager.removeView(it)

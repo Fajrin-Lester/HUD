@@ -10,7 +10,25 @@ import com.topjohnwu.superuser.Shell as LibsuShell
 class RootShell : Shell {
 
     companion object {
+        @Volatile private var suCached: Boolean? = null
+        @Volatile private var suCachedAt = 0L
+        @Volatile private var methodCached: String? = null
+        @Volatile private var methodCachedAt = 0L
+
+        /**
+         * Spawning `su` is expensive and this is called from hot paths (every sample, every UI
+         * tick). A positive result is permanent; a negative one is re-checked every 30 s.
+         */
         fun hasSuBinary(): Boolean {
+            val now = System.currentTimeMillis()
+            suCached?.let { if (it || now - suCachedAt < 30_000L) return it }
+            val result = detectSuBinary()
+            suCached = result
+            suCachedAt = now
+            return result
+        }
+
+        private fun detectSuBinary(): Boolean {
             val paths = arrayOf(
                 "/system/bin/su",
                 "/system/xbin/su",
@@ -37,6 +55,15 @@ class RootShell : Shell {
         }
 
         fun getRootMethod(): String {
+            val now = System.currentTimeMillis()
+            methodCached?.let { if (now - methodCachedAt < 60_000L) return it }
+            val result = detectRootMethod()
+            methodCached = result
+            methodCachedAt = now
+            return result
+        }
+
+        private fun detectRootMethod(): String {
             return try {
                 val p = ProcessBuilder("su", "-v").redirectErrorStream(true).start()
                 val line = p.inputStream.bufferedReader().readLine()?.trim() ?: ""

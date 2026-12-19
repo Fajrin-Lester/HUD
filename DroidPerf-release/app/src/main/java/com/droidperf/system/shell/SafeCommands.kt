@@ -67,6 +67,18 @@ object SafeCommands {
     /** Read-only cat of one validated node path. */
     fun catNode(path: String): String? = if (isSafeNodePath(path)) "cat $path" else null
 
+    /**
+     * Read-only batch read of up to [MAX_BATCH] validated node paths in ONE process. Output is
+     * `path:content` per line; missing nodes are simply absent. Replaces N `cat` spawns per sample.
+     */
+    const val MAX_BATCH = 48
+
+    fun grepNodes(paths: List<String>): String? {
+        if (paths.isEmpty() || paths.size > MAX_BATCH) return null
+        if (!paths.all { isSafeNodePath(it) }) return null
+        return "grep -H . " + paths.joinToString(" ")
+    }
+
     /** Read-only ls of one validated node path (existence check / directory listing). */
     fun lsNode(path: String): String? = if (isSafeNodePath(path)) "ls $path" else null
 
@@ -117,6 +129,8 @@ object SafeCommands {
         // SELinux blocks for the app process (e.g. /proc/stat, KGSL on HyperOS).
         Regex("""cat /(sys|proc)/[A-Za-z0-9/._\-]{1,200}"""),
         Regex("""ls /(sys|proc)/[A-Za-z0-9/._\-]{1,200}"""),
+        // Batched read of validated nodes (see grepNodes).
+        Regex("""grep -H \. /(sys|proc)/[A-Za-z0-9/._\-]{1,200}( /(sys|proc)/[A-Za-z0-9/._\-]{1,200}){0,47}"""),
     )
 
     /** True only for a command this app itself defined. */

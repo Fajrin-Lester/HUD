@@ -77,7 +77,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun gpuVendorName(): String = metrics.gpuVendor().displayName
 
     fun preferredAccessMode(): AccessMode = settings.getPreferredAccessMode()
-    fun isRootAvailable(): Boolean = metrics.rootShell().isAvailable()
+    fun isRootAvailable(): Boolean = rootAvailableCached
     fun isShizukuAvailable(): Boolean = ServiceLocator.shizuku.hasPermission()
     fun isPreferredModeAuthorized(): Boolean = when (preferredAccessMode()) {
         AccessMode.ROOT -> isRootAvailable()
