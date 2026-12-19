@@ -5,8 +5,8 @@ import android.os.SystemClock
 
 /**
  * Throughput is derived from deltas of the device-wide byte counters, never from a
- * single snapshot. Latency is measured on demand (not continuously) so the monitor
- * does not hammer the network; see [LatencyProbe].
+ * single snapshot. TrafficStats needs no permission and costs microseconds per call.
+ * The monitor never touches the network itself.
  */
 class NetworkMonitor {
 

@@ -83,7 +83,7 @@ Every metric is isolated: if a specific sysfs interface or shell command fails, 
 
 ## License & Privacy
 
-DroidPerf runs completely offline. It contains no tracking, telemetry SDKs, or network request endpoints. Network permissions are used solely to measure local Wi-Fi/cellular throughput and ping latency on user request.
+DroidPerf runs completely offline. It contains no tracking, telemetry SDKs, or network request endpoints. The app no longer requests the INTERNET permission at all: throughput is read from the kernel byte counters (TrafficStats) and the network type from ACCESS_NETWORK_STATE, so it cannot send or receive anything.
 
 
 ## HudDroid V6 dashboard refresh

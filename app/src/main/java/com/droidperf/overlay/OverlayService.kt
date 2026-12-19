@@ -1,4 +1,4 @@
-﻿package com.droidperf.overlay
+package com.droidperf.overlay
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -226,7 +226,6 @@ class OverlayService : Service() {
                 if (cfg.enabled && screenOn) {
                     metrics.sample(
                         includeNetwork = cfg.networkEnabled,
-                        includeLatency = cfg.latencyEnabled,
                         measureSelfFps = true,
                         wants = wantsFor(cfg),
                     )

@@ -1,4 +1,4 @@
-﻿package com.droidperf.overlay
+package com.droidperf.overlay
 
 import com.droidperf.domain.Metric
 import com.droidperf.domain.MetricsSnapshot
@@ -136,7 +136,6 @@ object MetricsFormatter {
         if (cfg.showNetwork) {
             out += "\u2193        ${fmt(s.netDownBytesPerSec) { speed(it) }}"
             out += "\u2191        ${fmt(s.netUpBytesPerSec) { speed(it) }}"
-            if (cfg.latencyEnabled) out += "Ping     ${fmt(s.netPingMs) { "$it ms" }}"
         }
         if (cfg.showDisplay) {
             val w = s.screenWidth.valueOrNull(); val h = s.screenHeight.valueOrNull()
@@ -383,11 +382,6 @@ object MetricsFormatter {
                 val (v, u) = rate(it)
                 out += RtssRow("UP", COLOR_RTSS_NET, listOf(RtssStat(v, u, COLOR_RTSS_STAT, slot = 0)))
             }
-            if (cfg.latencyEnabled) {
-                s.netPingMs.valueOrNull()?.let {
-                    out += RtssRow("PING", COLOR_RTSS_NET, listOf(RtssStat(it.toString(), "ms", COLOR_RTSS_STAT, slot = 0)))
-                }
-            }
         }
 
         // --- Frame rate block (always last, like the RTSS framerate line) -----------------
@@ -424,7 +418,7 @@ object MetricsFormatter {
     const val COLOR_RTSS_STAT = 0xFFFF8000.toInt()     // Vibrant RTSS Orange (values & units)
     const val COLOR_RTSS_WHITE = 0xFFFFFFFF.toInt()    // Pure Crisp White (Framerate & Frametime)
     const val COLOR_RTSS_NA = 0xFF8A8A8A.toInt()       // Neutral Gray (N/A, Hz, resolution)
-    const val COLOR_RTSS_NET = 0xFFB388FF.toInt()      // Soft Violet (DOWN, UP, PING)
+    const val COLOR_RTSS_NET = 0xFFB388FF.toInt()      // Soft Violet (DOWN, UP)
 
     /** Longest text a header row (app / resolution) may draw, so it never outgrows the HUD box. */
     const val MAX_HEADER_CHARS = 24

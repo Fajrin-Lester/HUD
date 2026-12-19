@@ -10,11 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- "Bersihkan Memori": stop background processes of user apps (normal permission). -->
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
-
-    <!-- Network throughput and latency. -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Network type label. Throughput comes from TrafficStats counters: no INTERNET permission. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Foreground app detection (special access, user-granted in system settings). -->
@@ -66,12 +62,6 @@
             android:exported="true"
             android:label="Overlay Style"
             android:parentActivityName=".ui.MainActivity" />
-
-        <activity
-            android:name=".ui.OverlayPreviewActivity"
-            android:exported="false"
-            android:label="Preview"
-            android:parentActivityName=".ui.OverlayStyleActivity" />
 
         <activity
             android:name=".ui.AccessActivity"

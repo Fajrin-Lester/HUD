@@ -1,4 +1,4 @@
-﻿package com.droidperf.overlay
+package com.droidperf.overlay
 
 import com.droidperf.domain.Metric
 import com.droidperf.domain.MetricsSnapshot
@@ -208,9 +208,8 @@ class RtssFormatterTest {
         val snap = fullSnapshot.copy(
             netDownBytesPerSec = Metric.Available(2_621_440L),
             netUpBytesPerSec = Metric.Available(348_160L),
-            netPingMs = Metric.Available(23),
         )
-        val cfg = OverlayConfig(showNetwork = true, latencyEnabled = true)
+        val cfg = OverlayConfig(showNetwork = true)
         val lines = MetricsFormatter.rtss(snap, cfg)
         val down = lines.first { it.label == "DOWN" }
         assertEquals("2.5", down.stats[0].value)
@@ -218,13 +217,10 @@ class RtssFormatterTest {
         val up = lines.first { it.label == "UP" }
         assertEquals("340", up.stats[0].value)
         assertEquals("KB/s", up.stats[0].unit)
-        val ping = lines.first { it.label == "PING" }
-        assertEquals("23", ping.stats[0].value)
-        assertEquals("ms", ping.stats[0].unit)
 
         // Counters unavailable (network sampling off): no rows, and no fabricated zeros.
         val none = MetricsFormatter.rtss(fullSnapshot, cfg)
-        assertFalse(none.any { it.label == "DOWN" || it.label == "UP" || it.label == "PING" })
+        assertFalse(none.any { it.label == "DOWN" || it.label == "UP" })
     }
 
     @Test

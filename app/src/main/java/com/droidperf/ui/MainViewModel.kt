@@ -1,4 +1,4 @@
-﻿package com.droidperf.ui
+package com.droidperf.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -42,7 +42,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Default) {
             rootAvailableCached = runCatching { metrics.rootShell().isAvailable() }.getOrDefault(false)
             metrics.refreshCapabilities()
-            metrics.sample(includeNetwork = false, includeLatency = false, measureSelfFps = true)
+            metrics.sample(includeNetwork = false, measureSelfFps = true)
         }
     }
 
@@ -52,7 +52,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 // Only sample if the overlay service is not already sampling
                 if (!config.value.enabled) {
-                    metrics.sample(includeNetwork = false, includeLatency = false, measureSelfFps = true)
+                    metrics.sample(includeNetwork = false, measureSelfFps = true)
                 }
                 delay(1000L)
             }

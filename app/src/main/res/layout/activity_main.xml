@@ -176,10 +176,6 @@
             <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_sliders" app:tint="@color/accent_green"/>
             <TextView android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:maxLines="2" android:text="Pengaturan Lanjutan" android:textColor="@color/on_surface" android:textSize="11sp" android:textStyle="bold"/>
           </LinearLayout>
-          <LinearLayout android:id="@+id/quickClean" android:layout_width="0dp" android:layout_height="50dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:background="@drawable/bg_quick_action" android:clickable="true" android:focusable="true" android:gravity="center" android:orientation="vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
-            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_broom" app:tint="@color/accent_cyan"/>
-            <TextView android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:maxLines="2" android:text="Bersihkan Memori" android:textColor="@color/on_surface" android:textSize="11sp" android:textStyle="bold"/>
-          </LinearLayout>
           <LinearLayout android:id="@+id/quickDiagnostics" android:layout_width="0dp" android:layout_height="50dp" android:layout_weight="1" android:background="@drawable/bg_quick_action" android:clickable="true" android:focusable="true" android:gravity="center" android:orientation="vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
             <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_bars" app:tint="@color/accent_green"/>
             <TextView android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center" android:maxLines="2" android:text="Diagnostik" android:textColor="@color/on_surface" android:textSize="11sp" android:textStyle="bold"/>
@@ -187,6 +183,22 @@
         </LinearLayout>
 
         <!-- Live telemetry -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_card_dark" android:orientation="vertical" android:padding="12dp">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_signal" app:tint="@color/accent_cyan"/>
+            <TextView android:includeFontPadding="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:text="Jaringan" android:textColor="@color/on_surface" android:textSize="14sp" android:textStyle="bold"/>
+            <TextView android:id="@+id/textNetType" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/on_surface_muted" android:textSize="11sp"/>
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+              <TextView android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DOWNLOAD" android:textColor="@color/on_surface_muted" android:textSize="10sp"/>
+              <TextView android:id="@+id/textNetDown" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/accent_cyan" android:textSize="16sp" android:textStyle="bold"/>
+              <TextView android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="UPLOAD" android:textColor="@color/on_surface_muted" android:textSize="10sp"/>
+              <TextView android:id="@+id/textNetUp" android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/accent_purple" android:textSize="16sp" android:textStyle="bold"/>
+            </LinearLayout>
+            <com.droidperf.ui.NetSparkView android:id="@+id/netSpark" android:layout_width="0dp" android:layout_height="56dp" android:layout_weight="1.5" android:layout_marginStart="12dp" android:contentDescription="Grafik kecepatan jaringan"/>
+          </LinearLayout>
+        </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/bg_card_dark" android:orientation="vertical" android:padding="14dp">
           <TextView android:includeFontPadding="false" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="LIVE TELEMETRY" android:textColor="@color/on_surface_muted" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08"/>
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
@@ -219,6 +231,22 @@
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
             <TextView android:includeFontPadding="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Battery" android:textColor="@color/on_surface_muted" android:textSize="12sp"/>
             <TextView android:includeFontPadding="false" android:id="@+id/textBatteryState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/on_surface" android:textSize="12sp" android:textStyle="bold" />
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView android:includeFontPadding="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="CPU clock (tertinggi)" android:textColor="@color/on_surface_muted" android:textSize="12sp"/>
+            <TextView android:includeFontPadding="false" android:id="@+id/textCpuClock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/on_surface" android:textSize="12sp" android:textStyle="bold" />
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView android:includeFontPadding="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="GPU clock" android:textColor="@color/on_surface_muted" android:textSize="12sp"/>
+            <TextView android:includeFontPadding="false" android:id="@+id/textGpuClock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/on_surface" android:textSize="12sp" android:textStyle="bold" />
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView android:includeFontPadding="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Daya baterai" android:textColor="@color/on_surface_muted" android:textSize="12sp"/>
+            <TextView android:includeFontPadding="false" android:id="@+id/textPowerDraw" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/on_surface" android:textSize="12sp" android:textStyle="bold" />
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <TextView android:includeFontPadding="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="RAM terpakai" android:textColor="@color/on_surface_muted" android:textSize="12sp"/>
+            <TextView android:includeFontPadding="false" android:id="@+id/textRamDetail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/on_surface" android:textSize="12sp" android:textStyle="bold" />
           </LinearLayout>
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
             <TextView android:includeFontPadding="false" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Sumber FPS" android:textColor="@color/on_surface_muted" android:textSize="12sp"/>

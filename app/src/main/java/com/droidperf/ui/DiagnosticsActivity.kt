@@ -1,4 +1,4 @@
-﻿package com.droidperf.ui
+package com.droidperf.ui
 
 import android.os.Build
 import android.os.Bundle
@@ -39,7 +39,6 @@ class DiagnosticsActivity : AppCompatActivity() {
                 ServiceLocator.metrics.refreshCapabilities()
                 ServiceLocator.metrics.sample(
                     includeNetwork = ServiceLocator.settings.current().networkEnabled,
-                    includeLatency = false,
                 )
             }
             render()

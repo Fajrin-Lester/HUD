@@ -1,4 +1,4 @@
-﻿package com.droidperf.settings
+package com.droidperf.settings
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -81,7 +81,6 @@ data class OverlayConfig(
     val showDisplay: Boolean = false,
     val showApp: Boolean = true,
     val networkEnabled: Boolean = false,
-    val latencyEnabled: Boolean = false,
     val sampleIntervalMs: Long = 1000L,
     val startOnLaunch: Boolean = false,
     val appleTheme: AppleTheme = AppleTheme.DARK,
@@ -110,15 +109,6 @@ class SettingsRepository(context: Context) {
         val next = transform(_config.value)
         _config.value = next
         save(next)
-    }
-
-    /** Packages the user never wants "Bersihkan Memori" to stop (music players, messengers...). */
-    fun cleanWhitelist(): Set<String> =
-        prefs.getStringSet("clean_whitelist", emptySet())?.toSet() ?: emptySet()
-
-    fun setCleanWhitelist(packages: Set<String>) {
-        // A fresh copy: the set returned by getStringSet must never be mutated or re-stored.
-        prefs.edit().putStringSet("clean_whitelist", HashSet(packages)).apply()
     }
 
     fun hasSeenPrivilegedPrompt(): Boolean = prefs.getBoolean("has_seen_privileged_prompt", false)
@@ -229,7 +219,6 @@ class SettingsRepository(context: Context) {
             showDisplay = prefs.getBoolean("showDisplay", d.showDisplay),
             showApp = prefs.getBoolean("showApp", d.showApp),
             networkEnabled = prefs.getBoolean("networkEnabled", d.networkEnabled),
-            latencyEnabled = prefs.getBoolean("latencyEnabled", d.latencyEnabled),
             sampleIntervalMs = prefs.getLong("sampleIntervalMs", d.sampleIntervalMs),
             startOnLaunch = prefs.getBoolean("startOnLaunch", d.startOnLaunch),
             appleTheme = runCatching { AppleTheme.valueOf(prefs.getString("appleTheme", d.appleTheme.name)!!) }
@@ -272,7 +261,6 @@ class SettingsRepository(context: Context) {
             putBoolean("showDisplay", c.showDisplay)
             putBoolean("showApp", c.showApp)
             putBoolean("networkEnabled", c.networkEnabled)
-            putBoolean("latencyEnabled", c.latencyEnabled)
             putLong("sampleIntervalMs", c.sampleIntervalMs)
             putBoolean("startOnLaunch", c.startOnLaunch)
             putString("appleTheme", c.appleTheme.name)

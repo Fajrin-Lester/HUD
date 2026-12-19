@@ -1,4 +1,4 @@
-﻿package com.droidperf.monitoring
+package com.droidperf.monitoring
 
 import android.content.Context
 import com.droidperf.di.ServiceLocator
@@ -16,7 +16,6 @@ import com.droidperf.monitoring.fps.FpsMonitor
 import com.droidperf.monitoring.fps.FpsStatsTracker
 import com.droidperf.monitoring.gpu.GpuMonitor
 import com.droidperf.monitoring.memory.RamMonitor
-import com.droidperf.monitoring.network.LatencyProbe
 import com.droidperf.monitoring.network.NetworkMonitor
 import com.droidperf.monitoring.thermal.ThermalMonitor
 import com.droidperf.system.SysFs
@@ -234,14 +233,13 @@ class MetricsRepository(private val context: Context) {
      */
     suspend fun sample(
         includeNetwork: Boolean,
-        includeLatency: Boolean,
         measureSelfFps: Boolean = false,
         wants: MetricWants = MetricWants.ALL,
     ) {
         if (!sampleLock.tryLock()) return
         try {
             withContext(Dispatchers.IO) {
-                sampleBlocking(includeNetwork, includeLatency, measureSelfFps, wants)
+                sampleBlocking(includeNetwork, measureSelfFps, wants)
             }
         } finally {
             sampleLock.unlock()
@@ -250,7 +248,6 @@ class MetricsRepository(private val context: Context) {
 
     private suspend fun sampleBlocking(
         includeNetwork: Boolean,
-        includeLatency: Boolean,
         measureSelfFps: Boolean,
         wants: MetricWants,
     ) {
@@ -326,10 +323,6 @@ class MetricsRepository(private val context: Context) {
                 ?: if (includeNetwork) Metric.Unavailable("network counters unavailable") else Metric.Unavailable("network monitoring is off"),
             netUpBytesPerSec = net?.upBps?.let { Metric.Available(it) }
                 ?: if (includeNetwork) Metric.Unavailable("network counters unavailable") else Metric.Unavailable("network monitoring is off"),
-            netPingMs = if (includeLatency) {
-                LatencyProbe.ping()?.let { Metric.Available(it) }
-                    ?: Metric.Unavailable("ping failed or host unreachable")
-            } else Metric.Unavailable("latency monitoring is off"),
 
             screenWidth = pick(wants.display, disp?.width, prev.screenWidth, "screen width unavailable"),
             screenHeight = pick(wants.display, disp?.height, prev.screenHeight, "screen height unavailable"),

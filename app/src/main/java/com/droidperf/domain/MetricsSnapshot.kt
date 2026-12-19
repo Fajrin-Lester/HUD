@@ -1,4 +1,4 @@
-﻿package com.droidperf.domain
+package com.droidperf.domain
 
 /** Everything the overlay can render, each field independently available or not. */
 data class MetricsSnapshot(
@@ -46,7 +46,6 @@ data class MetricsSnapshot(
     // Network
     val netDownBytesPerSec: Metric<Long> = Metric.Unavailable("not sampled yet"),
     val netUpBytesPerSec: Metric<Long> = Metric.Unavailable("not sampled yet"),
-    val netPingMs: Metric<Int> = Metric.Unavailable("not sampled yet"),
 
     // Display / device
     val screenWidth: Metric<Int> = Metric.Unavailable("not sampled yet"),

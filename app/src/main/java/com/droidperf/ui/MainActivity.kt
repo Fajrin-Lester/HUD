@@ -34,6 +34,7 @@ import com.droidperf.di.ServiceLocator
 import com.droidperf.domain.AccessMode
 import com.droidperf.domain.MetricsSnapshot
 import com.droidperf.domain.valueOrNull
+import com.droidperf.monitoring.network.NetworkMonitor
 import com.droidperf.overlay.OverlayService
 import com.droidperf.settings.OverlayConfig
 import com.droidperf.settings.OverlayPreset
@@ -48,9 +49,13 @@ class MainActivity : AppCompatActivity() {
     private enum class Tab { MONITOR, OVERLAY, SETTINGS }
     private var currentTab = Tab.MONITOR
     private var isUpdatingControls = false
-    private var cleaning = false
     private var graphRangeSeconds = 60
     private var lastSlowRefreshMs = 0L
+
+    // Network card: its own counter reader (TrafficStats, microseconds per call). It lives only
+    // while this screen is visible, so it costs nothing in the background.
+    private var netMonitor = NetworkMonitor()
+    private var lastNetMs = 0L
 
     private val uiPrefs by lazy { getSharedPreferences("ui_prefs", MODE_PRIVATE) }
 
@@ -216,8 +221,6 @@ class MainActivity : AppCompatActivity() {
 
         binding.quickOverlay.setOnClickListener { switchTab(Tab.OVERLAY) }
         binding.quickAdvanced.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        binding.quickClean.setOnClickListener { cleanMemory() }
-        binding.quickClean.setOnLongClickListener { showCleanWhitelist(); true }
         binding.quickDiagnostics.setOnClickListener { startActivity(Intent(this, DiagnosticsActivity::class.java)) }
 
         binding.graphRangeChip.setOnClickListener { showGraphRangeMenu() }
@@ -230,55 +233,6 @@ class MainActivity : AppCompatActivity() {
 
         binding.headerRootBadge.setOnClickListener {
             startActivity(Intent(this, AccessActivity::class.java))
-        }
-    }
-
-    private fun cleanMemory() {
-        if (cleaning) return
-        cleaning = true
-        binding.quickClean.alpha = 0.5f
-        Toast.makeText(this, "Membersihkan memori\u2026", Toast.LENGTH_SHORT).show()
-        lifecycleScope.launch {
-            val result = try {
-                MemoryCleaner.clean(applicationContext)
-            } finally {
-                cleaning = false
-                binding.quickClean.alpha = 1f
-            }
-            // null = another run is still in progress; nothing to report.
-            if (result == null) return@launch
-            val mb = result.freedBytes / 1_048_576L
-            val msg = if (mb > 0) {
-                "Memori dibersihkan: +$mb MB tersedia (${result.targetedApps} aplikasi dihentikan, " +
-                    "${result.protectedApps} dilindungi)"
-            } else {
-                "Memori sudah cukup bersih (${result.targetedApps} aplikasi diperiksa, " +
-                    "${result.protectedApps} dilindungi)"
-            }
-            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    /** Long-press on "Bersihkan Memori": pick apps that must never be stopped. */
-    private fun showCleanWhitelist() {
-        lifecycleScope.launch {
-            val apps = MemoryCleaner.listUserApps(applicationContext)
-            if (apps.isEmpty()) return@launch
-            val saved = ServiceLocator.settings.cleanWhitelist()
-            val checked = BooleanArray(apps.size) { apps[it].packageName in saved }
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle("Jangan bersihkan aplikasi ini")
-                .setMultiChoiceItems(apps.map { it.label }.toTypedArray(), checked) { _, i, v ->
-                    checked[i] = v
-                }
-                .setPositiveButton("Simpan") { _, _ ->
-                    // Keep entries that are not in the picker (apps without a launcher icon).
-                    val hidden = saved - apps.map { it.packageName }.toSet()
-                    val chosen = apps.indices.filter { checked[it] }.map { apps[it].packageName }
-                    ServiceLocator.settings.setCleanWhitelist(hidden + chosen)
-                }
-                .setNegativeButton("Batal", null)
-                .show()
         }
     }
 
@@ -492,8 +446,11 @@ class MainActivity : AppCompatActivity() {
                 binding.textStorageUsed.text = "Tidak tersedia"
                 binding.textStorageTotal.text = ""
             }
-            binding.textNetworkOverview.text = networkLabel()
+            val net = networkLabel()
+            binding.textNetworkOverview.text = net
+            binding.textNetType.text = net
         }
+        renderNetwork(nowMs)
 
         // ---- Live telemetry ----
         binding.textFpsCurrent.text = fpsNow?.let { "%.0f".format(it) } ?: "—"
@@ -507,6 +464,13 @@ class MainActivity : AppCompatActivity() {
         binding.textBatteryState.text = batteryLevel?.let {
             "$it%" + when (charging) { true -> " · Mengisi"; false -> " · Tidak mengisi"; null -> "" }
         } ?: "—"
+        val maxClockMhz = snap.cpuFreqMhz.valueOrNull()?.maxOrNull()
+        binding.textCpuClock.text = maxClockMhz?.let { "%.2f GHz".format(it / 1000.0) } ?: "—"
+        binding.textGpuClock.text = snap.gpuFreqMhz.valueOrNull()?.let { "$it MHz" } ?: "—"
+        binding.textPowerDraw.text = powerDrawLabel(snap)
+        binding.textRamDetail.text = if (ramUsed != null && ramTotal != null && ramTotal > 0L) {
+            "%.1f / %.1f GB".format(ramUsed / 1_073_741_824.0, ramTotal / 1_073_741_824.0)
+        } else "—"
         binding.textFpsSource.text = when {
             snap.fpsPackage == null -> if (hasElevated) "Menunggu data" else "Butuh Root / Shizuku"
             snap.fpsPackage == packageName -> if (snap.fps.valueOrNull() != null) "HudDroid (layar ini)" else "Menunggu frame HudDroid"
@@ -547,14 +511,37 @@ class MainActivity : AppCompatActivity() {
     }.getOrDefault("—")
 
     /** Derived from the measured battery power draw; shows "—" when the device exposes no counter. */
+    /** Device Overview: real battery power in watts (was a vague Hemat / Normal / Tinggi label). */
     private fun powerUsageLabel(snap: MetricsSnapshot): String {
-        if (snap.batteryCharging.valueOrNull() == true) return "Mengisi"
+        val charging = snap.batteryCharging.valueOrNull() == true
+        val watts = snap.batteryPowerW.valueOrNull()?.let { kotlin.math.abs(it) }
+            ?: return if (charging) "Mengisi" else "—"
+        return if (charging) "Mengisi %.0f W".format(watts) else "%.1f W".format(watts)
+    }
+
+    private fun powerDrawLabel(snap: MetricsSnapshot): String {
         val watts = snap.batteryPowerW.valueOrNull()?.let { kotlin.math.abs(it) } ?: return "—"
-        return when {
-            watts < 3.0 -> "Hemat"
-            watts < 8.0 -> "Normal"
-            else -> "Tinggi"
-        }
+        return when (snap.batteryCharging.valueOrNull()) {
+            true -> "+%.1f W (mengisi)"
+            false -> "%.1f W (dipakai)"
+            null -> "%.1f W"
+        }.format(watts)
+    }
+
+    /** At most one counter read per second, whatever the overlay's sampling interval is. */
+    private fun renderNetwork(nowMs: Long) {
+        if (nowMs - lastNetMs < 900L) return
+        lastNetMs = nowMs
+        val sp = netMonitor.sampleSpeed()
+        binding.textNetDown.text = sp.downBps?.let { formatSpeed(it) } ?: "—"
+        binding.textNetUp.text = sp.upBps?.let { formatSpeed(it) } ?: "—"
+        binding.netSpark.addSample(sp.downBps, sp.upBps)
+    }
+
+    private fun formatSpeed(bps: Long): String = when {
+        bps < 1_024L -> "$bps B/s"
+        bps < 1_048_576L -> "%.0f KB/s".format(bps / 1_024.0)
+        else -> "%.2f MB/s".format(bps / 1_048_576.0)
     }
 
     private fun formatStorage(bytes: Long): String {
@@ -566,6 +553,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         runCatching { ServiceLocator.shizuku.bindIfPermitted() }
         viewModel.refreshCapabilities()
+        netMonitor = NetworkMonitor() // fresh baseline: no huge delta after the screen was away
+        lastNetMs = 0L
         viewModel.startUiSampling()
         elevatedAccessSheet?.refreshState()
     }
