@@ -32,6 +32,10 @@ internal class AppleRenderer(private val density: Float) {
     private var bgOpacity = 0.85f
     private var sig = Int.MIN_VALUE
 
+    /** False when the last [update] left every drawn pixel identical, so the view can skip a frame. */
+    var redrawNeeded = true
+        private set
+
     /** 100 % of the size slider is a bit smaller than the other styles so a bar fits a phone. */
     private val baseU = density * 0.72f
     private var userScale = 1f
@@ -89,9 +93,13 @@ internal class AppleRenderer(private val density: Float) {
             gpuHist.push(m.gpu?.loadPct?.toFloat() ?: 0f)
             fpsHist.push(m.fps?.fps?.toFloat() ?: 0f)
         }
+        val visualChanged = m != this.model || theme != this.theme || layout != this.layout ||
+            cornerPct.coerceIn(0, 100) != this.cornerPct || showGraph != this.showGraph ||
+            (sample && showGraph)
         val newSig = ((m.signature() * 31 + theme.ordinal) * 31 + layout.ordinal) * 31 +
             (if (showGraph) 1 else 0)
         val changed = newSig != sig
+        redrawNeeded = changed || visualChanged
         sig = newSig
         this.model = m
         this.theme = theme

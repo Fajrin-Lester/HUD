@@ -1,4 +1,4 @@
-﻿package com.droidperf.system.shell
+package com.droidperf.system.shell
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +46,7 @@ class SafeCommandsTest {
         )
         assertTrue(SafeCommands.isAllowedCommand(SafeCommands.gfxInfoFramestats("com.example.game")))
         assertTrue(SafeCommands.isAllowedCommand(SafeCommands.KGSL_GPU_BUSY))
+        assertTrue(SafeCommands.isAllowedCommand(SafeCommands.SF_TIMESTATS_DUMP_CLEAR))
     }
 
     @Test
@@ -55,6 +56,8 @@ class SafeCommandsTest {
         assertFalse(SafeCommands.isAllowedCommand("cat /etc/shadow"))
         assertFalse(SafeCommands.isAllowedCommand("dumpsys SurfaceFlinger --latency 'a'; reboot"))
         assertFalse(SafeCommands.isAllowedCommand("dumpsys gfxinfo 'x' framestats; id"))
+        assertFalse(SafeCommands.isAllowedCommand(SafeCommands.SF_TIMESTATS_DUMP_CLEAR + "; reboot"))
+        assertFalse(SafeCommands.isAllowedCommand("dumpsys SurfaceFlinger --timestats -dump; reboot"))
         assertFalse(SafeCommands.isAllowedCommand("cat /sys/class/kgsl/kgsl-3d0/gpubusy && reboot"))
     }
 

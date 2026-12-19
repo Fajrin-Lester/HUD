@@ -159,7 +159,7 @@ class OverlayView(
         osdStyle = OsdStyle.APPLE
         val sizeChanged = apple.update(model, theme, layout, cornerPct, showGraph, sample)
         if (styleChanged || sizeChanged) requestLayout()
-        invalidate()
+        if (styleChanged || sizeChanged || apple.redrawNeeded) invalidate()
     }
 
     fun setLocked(value: Boolean) {

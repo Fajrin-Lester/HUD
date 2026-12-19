@@ -1,4 +1,4 @@
-﻿package com.droidperf.monitoring.app
+package com.droidperf.monitoring.app
 
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
@@ -6,6 +6,7 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import com.droidperf.domain.Metric
 import com.droidperf.system.shell.SafeCommands
 import com.droidperf.system.shell.Shell
@@ -37,6 +38,11 @@ class ForegroundAppDetector(
         false
     }
 
+    private var cachedPkg: String? = null
+    private var cachedTs = 0L
+    private var lastQueryEnd = 0L
+    private var lastShellAt = 0L
+
     fun detect(): Metric<String> {
         // Ignore our own overlay package and system UI so we report the game, not us.
         val ignore = setOf(
@@ -45,49 +51,63 @@ class ForegroundAppDetector(
             "android",
         )
 
-        if (hasUsageAccess()) {
-            usageStatsForeground()?.let { pkg ->
+        val usage = hasUsageAccess()
+        if (usage) {
+            val pkg = usageStatsForeground()
+            if (pkg != null) {
                 if (pkg !in ignore) return Metric.Available(pkg)
+                // HudDroid / system UI is in front. The shell would only confirm that, so
+                // re-check it at most every few seconds instead of every sample.
+                if (SystemClock.elapsedRealtime() - lastShellAt < SHELL_RECHECK_MS) {
+                    return Metric.Unavailable("No foreground package reported")
+                }
             }
         }
 
+        lastShellAt = SystemClock.elapsedRealtime()
         shellForeground()?.let { pkg ->
+            if (usage) { cachedPkg = pkg; cachedTs = System.currentTimeMillis() }
             if (pkg !in ignore) return Metric.Available(pkg)
         }
 
         return Metric.Unavailable(
-            if (!hasUsageAccess())
+            if (!usage)
                 "Foreground app needs Usage access (Settings > Special access > Usage access)"
             else "No foreground package reported"
         )
     }
 
+    /**
+     * Incremental: only events since the previous call are read, and the last resumed package is
+     * remembered. The old fixed 10 s window went empty once a game had been in front for longer
+     * than that, which forced a `dumpsys activity` shell round-trip on every single sample.
+     */
     private fun usageStatsForeground(): String? {
         return try {
             val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-                ?: return null
-        val end = System.currentTimeMillis()
-        val begin = end - 10_000
-        val events = usm.queryEvents(begin, end)
-        var lastPkg: String? = null
-        var lastTs = 0L
-        val event = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
-            } else {
-                @Suppress("DEPRECATION")
-                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+                ?: return cachedPkg
+            val end = System.currentTimeMillis()
+            val begin = if (lastQueryEnd == 0L) end - INITIAL_WINDOW_MS
+            else (lastQueryEnd - 2_000L).coerceAtLeast(end - INITIAL_WINDOW_MS)
+            val events = usm.queryEvents(begin, end)
+            val event = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+                } else {
+                    @Suppress("DEPRECATION")
+                    event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+                }
+                if (isResumed && event.timeStamp >= cachedTs) {
+                    cachedTs = event.timeStamp
+                    cachedPkg = event.packageName
+                }
             }
-            if (isResumed && event.timeStamp >= lastTs) {
-                lastTs = event.timeStamp
-                lastPkg = event.packageName
-            }
-        }
-            lastPkg
+            lastQueryEnd = end
+            cachedPkg
         } catch (_: Throwable) {
-            null
+            cachedPkg
         }
     }
 
@@ -102,5 +122,7 @@ class ForegroundAppDetector(
 
     private companion object {
         val RESUMED_PKG_REGEX = Regex("([a-zA-Z0-9_.]+)/")
+        const val INITIAL_WINDOW_MS = 120_000L
+        const val SHELL_RECHECK_MS = 3_000L
     }
 }

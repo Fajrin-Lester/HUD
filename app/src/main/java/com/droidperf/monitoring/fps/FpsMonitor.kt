@@ -1,4 +1,4 @@
-﻿package com.droidperf.monitoring.fps
+package com.droidperf.monitoring.fps
 
 import android.os.SystemClock
 import com.droidperf.domain.AccessLevel
@@ -45,6 +45,20 @@ class FpsMonitor(private val shellProvider: () -> Shell?) {
     @Volatile
     private var lastClearElapsedMs = 0L
 
+    @Volatile private var latencyMisses = 0
+    @Volatile private var latencyBackoffUntil = 0L
+    private var layerPkg: String? = null
+    private var layerName: String? = null
+
+    /** Layer lookup is a full `dumpsys SurfaceFlinger --list`; do it once per package, not per sample. */
+    private fun cachedLayer(shell: Shell, pkg: String): String? {
+        if (pkg == layerPkg) layerName?.let { return it }
+        val found = findLayer(shell, pkg)
+        layerPkg = pkg
+        layerName = found
+        return found
+    }
+
     /** Resolve the SurfaceFlinger layer that belongs to [pkg]. */
     private fun findLayer(shell: Shell, pkg: String): String? {
         val res = shell.exec(SafeCommands.SF_LAYER_LIST) ?: return null
@@ -88,23 +102,38 @@ class FpsMonitor(private val shellProvider: () -> Shell?) {
             )
         }
 
-        // 1. SurfaceFlinger latency for the resolved layer.
-        findLayer(shell, pkg)?.let { layer ->
-            val res = shell.exec(SafeCommands.layerLatency(layer))
-            if (res != null && res.ok) {
-                FrameLatencyParser.parse(res.stdout)?.let { r ->
-                    return Fps(
-                        Metric.Available(round1(r.fps)),
-                        if (r.fps > 0.0) Metric.Available(round1(r.frameTimeMs))
-                        else Metric.Unavailable("no frames in the current sample window"),
-                        "SurfaceFlinger layer: $layer",
-                    )
+        // 1. SurfaceFlinger latency for the resolved layer. Android 14+ no longer reports frames
+        //    through this interface, so after repeated misses it is skipped for a while (and the
+        //    layer lookup is cached) instead of spawning two dumpsys processes every sample.
+        if (SystemClock.elapsedRealtime() >= latencyBackoffUntil) {
+            val layer = cachedLayer(shell, pkg)
+            if (layer != null) {
+                val res = shell.exec(SafeCommands.layerLatency(layer))
+                if (res != null && res.ok) {
+                    FrameLatencyParser.parse(res.stdout)?.let { r ->
+                        latencyMisses = 0
+                        return Fps(
+                            Metric.Available(round1(r.fps)),
+                            if (r.fps > 0.0) Metric.Available(round1(r.frameTimeMs))
+                            else Metric.Unavailable("no frames in the current sample window"),
+                            "SurfaceFlinger layer: $layer",
+                        )
+                    }
                 }
             }
+            layerName = null // re-resolve next time: the layer may have been recreated
+            latencyMisses++
         }
 
         // 2. SurfaceFlinger timestats (the working source on Android 14+/HyperOS).
-        timestatsFps(shell, pkg)?.let { return it }
+        timestatsFps(shell, pkg)?.let {
+            if (latencyMisses >= LATENCY_MISS_LIMIT) {
+                // Timestats works while --latency keeps failing: stop probing the dead path.
+                latencyBackoffUntil = SystemClock.elapsedRealtime() + LATENCY_BACKOFF_MS
+                latencyMisses = 0
+            }
+            return it
+        }
 
         // 3. gfxinfo framestats fallback.
         val gfx = shell.exec(SafeCommands.gfxInfoFramestats(pkg))
@@ -150,8 +179,7 @@ class FpsMonitor(private val shellProvider: () -> Shell?) {
             return null
         }
 
-        val dump = shell.exec(SafeCommands.SF_TIMESTATS_DUMP) ?: return null
-        shell.exec(SafeCommands.SF_TIMESTATS_CLEAR)
+        val dump = shell.exec(SafeCommands.SF_TIMESTATS_DUMP_CLEAR) ?: return null
         lastClearElapsedMs = now
         if (!dump.ok) return null
         val r = TimeStatsParser.parse(dump.stdout, pkg) ?: return null
@@ -177,6 +205,8 @@ class FpsMonitor(private val shellProvider: () -> Shell?) {
     private companion object {
         /** A window longer than this is discarded rather than averaged over. */
         const val STALE_WINDOW_MS = 5_000L
+        const val LATENCY_MISS_LIMIT = 3
+        const val LATENCY_BACKOFF_MS = 120_000L
     }
 
     private fun round1(v: Double) = kotlin.math.round(v * 10.0) / 10.0

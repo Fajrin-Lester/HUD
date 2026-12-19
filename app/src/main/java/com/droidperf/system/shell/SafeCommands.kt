@@ -1,4 +1,4 @@
-﻿package com.droidperf.system.shell
+package com.droidperf.system.shell
 
 /**
  * The complete set of commands this app is ever allowed to run. Centralizing them here
@@ -35,6 +35,10 @@ object SafeCommands {
     const val SF_TIMESTATS_DUMP = "dumpsys SurfaceFlinger --timestats -dump"
     const val SF_TIMESTATS_CLEAR = "dumpsys SurfaceFlinger --timestats -clear"
     const val SF_TIMESTATS_DISABLE = "dumpsys SurfaceFlinger --timestats -disable"
+
+    /** Dump then clear in ONE shell round-trip (halves the per-sample process count). */
+    const val SF_TIMESTATS_DUMP_CLEAR =
+        "dumpsys SurfaceFlinger --timestats -dump; dumpsys SurfaceFlinger --timestats -clear"
 
     /** CPU frequency snapshot across all cores. */
     const val CPU_FREQ =
@@ -117,6 +121,7 @@ object SafeCommands {
         Regex("""dumpsys SurfaceFlinger --timestats -dump"""),
         Regex("""dumpsys SurfaceFlinger --timestats -clear"""),
         Regex("""dumpsys SurfaceFlinger --timestats -disable"""),
+        Regex("""dumpsys SurfaceFlinger --timestats -dump; dumpsys SurfaceFlinger --timestats -clear"""),
         // Per-process frame stats
         Regex("""dumpsys gfxinfo '[A-Za-z0-9._\-]{1,200}' framestats"""),
         // Read-only sysfs/proc snapshots

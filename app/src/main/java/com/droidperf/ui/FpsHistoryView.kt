@@ -11,6 +11,7 @@ import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.droidperf.R
+import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -98,7 +99,10 @@ class FpsHistoryView @JvmOverloads constructor(
         }
         if (plot.width() <= 0f || plot.height() <= 0f) return
 
-        val maxFps = max(120f, samples.maxOrNull() ?: 120f)
+        // Clean axis like 120 / 60 / 0 instead of the raw peak (e.g. 125 / 62); only a real
+        // high-refresh game (>126 fps) moves the top to the next multiple of 30.
+        val rawMax = samples.maxOrNull() ?: 120f
+        val maxFps = if (rawMax <= 126f) 120f else ceil(rawMax / 30f) * 30f
 
         if (!sparkline) {
             // Horizontal grid + vertical dividers, labels 0 / 60 / 120.
@@ -131,7 +135,15 @@ class FpsHistoryView @JvmOverloads constructor(
         val bottom = plot.bottom
 
         fun px(i: Int) = startX + step * i
-        fun py(i: Int) = bottom - (samples[i] / maxFps).coerceIn(0f, 1f) * h
+        // The tiny gauge sparkline is decoration: average 3 neighbours and lift the baseline so a
+        // 60 fps dip reads as a ripple (like the design) instead of a spike through the gauge.
+        fun level(i: Int): Float {
+            if (!sparkline) return samples[i] / maxFps
+            var sum = 0f; var c = 0
+            for (k in i - 1..i + 1) if (k in 0 until n) { sum += samples[k]; c++ }
+            return 0.25f + 0.75f * (sum / c / maxFps).coerceIn(0f, 1f)
+        }
+        fun py(i: Int) = bottom - level(i).coerceIn(0f, 1f) * h
 
         linePath.rewind()
         linePath.moveTo(px(0), py(0))
