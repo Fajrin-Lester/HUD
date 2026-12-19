@@ -78,11 +78,6 @@ class MainActivity : AppCompatActivity() {
         observeState()
     }
 
-    override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-        handleTabIntent(intent)
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -390,7 +385,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderSnapshot(snap: MetricsSnapshot) {
         val preferredMode = ServiceLocator.settings.getPreferredAccessMode()
-        val isRooted = ServiceLocator.metrics.rootShell().isAvailable()
+        val isRooted = viewModel.isRootAvailableCached()
         val shizukuOk = ServiceLocator.shizuku.hasPermission()
         val isPreferredActive = when (preferredMode) {
             AccessMode.ROOT -> isRooted

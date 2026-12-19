@@ -32,8 +32,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshCapabilities()
     }
 
+    /** Root state computed off the main thread; reading it from the UI never spawns `su`. */
+    @Volatile
+    private var rootAvailableCached = false
+
+    fun isRootAvailableCached(): Boolean = rootAvailableCached
+
     fun refreshCapabilities() {
         viewModelScope.launch(Dispatchers.Default) {
+            rootAvailableCached = runCatching { metrics.rootShell().isAvailable() }.getOrDefault(false)
             metrics.refreshCapabilities()
             metrics.sample(includeNetwork = false, includeLatency = false, measureSelfFps = true)
         }
