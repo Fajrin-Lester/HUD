@@ -2,16 +2,12 @@ name: Build APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./DroidPerf-release
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -22,14 +18,22 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Grant execute permission for gradlew
-        run: cd DroidPerf-release && chmod +x gradlew
-
       - name: Build Debug APK
-        run: cd DroidPerf-release && ./gradlew assembleDebug
+        run: |
+          GRADLEW_PATH=$(find . -name "gradlew" | head -n 1)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "File gradlew tidak ditemukan di repo! Isi folder saat ini:"
+            find . -maxdepth 3
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          echo "Membangun proyek di: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DroidPerf-Debug-APK
-          path: DroidPerf-release/app/build/outputs/apk/debug/*.apk
+          name: app-debug
+          path: "**/app/build/outputs/apk/debug/*.apk"
