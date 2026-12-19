@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_primary">#FF1DF58C</color>
+    <color name="on_brand_primary">#FF021008</color>
+    <color name="surface">#FF03070C</color>
+    <color name="surface_card">#FF0A1420</color>
+    <color name="surface_card_alt">#FF0F1C2C</color>
+    <color name="surface_card_selected">#FF07261D</color>
+    <color name="outline">#FF1F3547</color>
+    <color name="outline_light">#FF35546B</color>
+    <color name="on_surface">#FFF4F8FB</color>
+    <color name="on_surface_muted">#FFA3B4D6</color>
+    <color name="on_surface_faint">#FF6C7F9E</color>
+
+    <!-- Neon accents -->
+    <color name="accent_green">#FF1DF58C</color>
+    <color name="accent_blue">#FF3D8BFF</color>
+    <color name="accent_red">#FFFF3B56</color>
+    <color name="accent_cyan">#FF19C8FF</color>
+    <color name="accent_purple">#FFA855FF</color>
+    <color name="accent_orange">#FFFF9F1C</color>
+    <color name="accent_yellow">#FFFFD400</color>
+    <color name="accent_periwinkle">#FF8E9BFF</color>
+
+    <!-- Status -->
+    <color name="ok">#FF1DF58C</color>
+    <color name="missing">#FFFF4B5E</color>
+    <color name="warn">#FFFFA726</color>
+
+    <!-- Glass / glow helpers -->
+    <color name="glass_top">#F2101C2B</color>
+    <color name="glass_bottom">#F2070E18</color>
+    <color name="glow_green">#331DF58C</color>
+    <color name="glow_cyan">#3319C8FF</color>
+    <color name="glow_purple">#33A855FF</color>
+    <color name="track">#FF18293A</color>
+
+    <!-- Navigation -->
+    <color name="nav_bg">#FF050A10</color>
+    <color name="nav_active">#FF1DF58C</color>
+    <color name="nav_inactive">#FF8E9BFF</color>
+    <color name="nav_border">#FF123B34</color>
+
+    <!-- Badge -->
+    <color name="badge_root_bg">#FF04180F</color>
+    <color name="badge_root_stroke">#FF1DF58C</color>
+    <color name="badge_shizuku_bg">#FF06192A</color>
+    <color name="badge_shizuku_stroke">#FF19C8FF</color>
+
+    <!-- Controls -->
+    <color name="slider_track_inactive">#FF1C2A3C</color>
+    <color name="slider_track_active">#FF1DF58C</color>
+</resources>
