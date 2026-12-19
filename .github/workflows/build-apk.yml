@@ -17,7 +17,7 @@ jobs:
           java-version: 17
 
       - name: Install Android SDK Platform 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: yes | $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager --licenses >/dev/null 2>&1; $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Make gradlew executable
         run: chmod +x gradlew
